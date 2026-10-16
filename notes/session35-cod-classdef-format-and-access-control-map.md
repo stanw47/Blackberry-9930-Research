@@ -179,17 +179,22 @@ indices **255** (unrestricted), **1**, **3**, **4**.
    → `Linker error: 'VerifyError' for <X>`. The reference does **not** have to be in the
    entry class or ever execute (proved by JvmProbe4 below). This is the only *encoding*
    of controlled access in the COD.
-3. **Run-time secure-method gate — hardcoded in the VM, NOT in the COD.** A 255-only
-   module links and runs. Some methods of otherwise-255 classes are denied to unsigned
-   callers at call time. Proved with JvmProbe5 (per-method isolation):
+3. **Run-time secure-method gate — hardcoded in the VM, NOT in the COD, and *narrow*.**
+   A 255-only module links and runs, and **most** 255-class APIs actually work. The only
+   hard denial found is a single method, `CodeSigningKey.get`. Proved by JvmProbe5 +
+   JvmProbe6 (per-method isolation; results read from the uncaught-exception message):
    - `System.currentTimeMillis()` (native) → **OK**
    - `Integer.toHexString()` → **OK**
-   - `EventLogger.register()` / `EventLogger.logEvent()` → **no exception, but silently
-     no-op** (no `JVMPROB5`-GUID entry is ever written; register evidently returns false)
+   - `EventLogger.register(...)` → **returns `true`**, and the app **really registers**
+     (`getRegisteredAppName(GUID)` = `jvmprobe6`). `EventLogger` is **not** gated.
+   - `ControlledAccess.verifySignatures(true, RRT)` → **returns `false`** (no exception):
+     i.e. it is a *query* an unsigned module may call; it just reports "not signed".
    - **`CodeSigningKey.get(RRT, 0)` → `IllegalArgumentException` ("No detail message"),
-     and it is NOT catchable.**
-   Since the COD has no per-member secure field, the *which-methods-are-gated* decision
-   lives in the VM/native implementation, keyed on the method, not on any COD byte.
+     NOT catchable.** ← the one runtime wall.
+   So the COD has no per-member field AND the VM policy is method-keyed: the byte at
+   class-def `+0x0E` gates whole *classes* (link time), while an in-VM hardcode denies
+   the key-disclosure method `CodeSigningKey.get` at run time. Everything else on an
+   already-loadable class is callable.
 
 ## Device-run results (live 9930, Wed Sep 30 2026; eventlog6/7)
 
@@ -313,13 +318,28 @@ stays in the caller `steps()`. Built clean: `build/JvmProbe5.cod` (3952 B), no `
 `no sig from 0x545252` (RRT), **no `VerifyError`** ⇒ links. Then it runs and dies in
 **`n5` = `CodeSigningKey.get`** (uncatchable IAE, see stack above). Therefore `n1`–`n4`
 executed without faulting: a native (`currentTimeMillis`) works, and `EventLogger`
-does not fault — but writes **no** log entry for the unsigned module (register silently
-fails/no-ops). `n6` (`ControlledAccess`) was never reached.
+does not fault. `n6` (`ControlledAccess`) was never reached in this run (see JvmProbe6).
+
+## JvmProbe6 (built + RUN — closes the map)
+
+`experiments/jvmprobe/JvmProbe6.java` (+ `.rapc`) — safe steps first, risky last; the
+accumulated result string is published by **deliberately throwing an uncaught
+`RuntimeException("RESULT " + …)`** (an unsigned module's only reliable read-back
+channel). Built clean `build/JvmProbe6.cod` (3588 B).
+
+**Result (eventlog9; launch 16:38:54, dump 16:38:59):**
+```
+RuntimeException: RESULT m1 EventLogger.register => reg=true
+                  | m2 getRegistered* => rname=jvmprobe6,rvt=0
+                  | m3 ControlledAccess.verifySignatures => caRRT=false |
+```
+⇒ `EventLogger.register` returns **true** and registration is real; `ControlledAccess`
+is callable and simply reports `false`; the app reached the dump, so neither is gated.
+Combined with JvmProbe5: **`CodeSigningKey.get` is the sole method-level runtime denial
+observed.**
 
 ## Next
 
-- (Optional) JvmProbe6 to place `ControlledAccess.verifySignatures` **before**
-  `CodeSigningKey.get` and see whether the fault moves ⇒ is ControlledAccess gated too?
 - **Track A tie-in:** the "which methods are gated" decision is **in the VM/native**
   (no COD byte encodes it). Locate the gate in the SFI VM image — the same code that
   emits `module %d cannot reference %s` (`0x401a1e5c`) and the secure-policy-bit writer
@@ -341,4 +361,6 @@ fails/no-ops). `n6` (`ControlledAccess`) was never reached.
   (640x480, captured via `JavaLoader -u screenshot`). `screen4.bmp` / `screen4.png` —
   same for JvmProbe5 after its `CodeSigningKey.get` fault.
 - `recon/device/eventlog8.txt` — JvmProbe5 load+run log (names the faulting method `n5`).
+- `recon/device/eventlog9.txt` — JvmProbe6 log; carries the `RESULT …` string.
 - `experiments/jvmprobe/JvmProbe5.java` + `.rapc` (+ `build/JvmProbe5.cod` 3952 B).
+- `experiments/jvmprobe/JvmProbe6.java` + `.rapc` (+ `build/JvmProbe6.cod` 3588 B).

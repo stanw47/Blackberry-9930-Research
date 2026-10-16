@@ -1,0 +1,51 @@
+guid:0x97C9F5F641D25E5F time: Thu Jan 01 07:00:00 1970  severity:1 type:2 app:System data:JVM:INFOp=3321fc37,a='7.1.0.1066',o='5.1.0.699',h=5001204
+guid:0x97C9F5F641D25E5F time: Wed Sep 30 16:37:13 2026  severity:0 type:2 app:System data:JL: disconnect
+guid:0x97C9F5F641D25E5F time: Wed Sep 30 16:37:13 2026  severity:0 type:2 app:System data:tMcr   261035265
+guid:0x97C9F5F641D25E5F time: Wed Sep 30 16:37:13 2026  severity:0 type:2 app:System data:JL: connect
+guid:0x97C9F5F641D25E5F time: Wed Sep 30 16:37:13 2026  severity:0 type:2 app:System data:CMM: add JvmProbe6(6121)
+guid:0x97C9F5F641D25E5F time: Wed Sep 30 16:37:13 2026  severity:0 type:2 app:System data:JL: disconnect
+guid:0x97C9F5F641D25E5F time: Wed Sep 30 16:37:13 2026  severity:0 type:2 app:System data:VM:+RR! RX=38.5M,RF=103.7M,FF=248.7M,OF=1.1M,OS=26.7M,ON=169.6K,OR=0,FR=75K,TR=93.9K,RR=0,IS=19.9K RA=35.4M,RS=26.7M,RN=105K TA=2.8M,TS=0,TN=8.8K PA=0,PS=0,PN=9.4K R0=83.4M,1=3.7M,2=20K,3=133.4K,4=1.3M,7=502.4K,8=7K,9=29.1M,10=72.9K,11=68.7K,12=624K,13=24.4K,14=32.1K,15=875.6K,20=8K,21=1K,22=87.7K,23=156.6K,24=34K
+guid:0x97C9F5F641D25E5F time: Wed Sep 30 16:37:14 2026  severity:0 type:2 app:System data:VM:-RR RX=38.5M,RF=104.1M,FF=248.3M,OF=1.1M,OS=26.3M,ON=169.6K,OR=0,FR=75K,TR=93.9K,RR=0,IS=19.9K RA=35M,RS=26.3M,RN=104.9K TA=3.2M,TS=0,TN=8.9K PA=0,PS=0,PN=9.4K R0=83.4M,1=3.7M,2=20K,3=133.4K,4=1.3M,7=502.4K,8=7K,9=28.7M,10=72.9K,11=68.7K,12=624K,13=24.4K,14=32.1K,15=875.6K,20=8K,21=1K,22=87.7K,23=156.6K,24=34K
+guid:0x97C9F5F641D25E5F time: Wed Sep 30 16:37:14 2026  severity:0 type:2 app:System data:CMM: JvmProbe6(6121) no sig from 0x33
+guid:0x97C9F5F641D25E5F time: Wed Sep 30 16:37:18 2026  severity:0 type:2 app:System data:VM:LINK JvmProbe
+guid:0x97C9F5F641D25E5F time: Wed Sep 30 16:37:18 2026  severity:0 type:2 app:System data:module 4882 cannot reference net.rim.device.api.system.CodeModuleManager
+guid:0x97C9F5F641D25E5F time: Wed Sep 30 16:37:18 2026  severity:0 type:2 app:System data:Module 'JvmProbe' attempts to access a secure API.
+guid:0x97C9F5F641D25E5F time: Wed Sep 30 16:37:18 2026  severity:0 type:2 app:System data:Linker error: 'VerifyError' for JvmProbe
+guid:0x97C9F5F641D25E5F time: Wed Sep 30 16:37:18 2026  severity:0 type:2 app:System data:VM:LINK JvmProbe6
+guid:0x97C9F5F641D25E5F time: Wed Sep 30 16:37:18 2026  severity:0 type:2 app:System data:CMM: JvmProbe6(6121) no sig from 0x545252
+guid:0x97C9F5F641D25E5F time: Wed Sep 30 16:37:18 2026  severity:0 type:2 app:System data:VM:LINK JvmProbe4
+guid:0x97C9F5F641D25E5F time: Wed Sep 30 16:37:18 2026  severity:0 type:2 app:System data:module 4907 cannot reference net.rim.device.api.system.CodeModuleManager
+guid:0x97C9F5F641D25E5F time: Wed Sep 30 16:37:18 2026  severity:0 type:2 app:System data:Module 'JvmProbe4' attempts to access a secure API.
+guid:0x97C9F5F641D25E5F time: Wed Sep 30 16:37:18 2026  severity:0 type:2 app:System data:Linker error: 'VerifyError' for JvmProbe4
+guid:0x97C9F5F641D25E5F time: Wed Sep 30 16:37:18 2026  severity:0 type:2 app:System data:tMcr   261035390
+guid:0x97C9F5F641D25E5F time: Wed Sep 30 16:37:18 2026  severity:0 type:2 app:System data:CMM: JvmProbe6(6121) no sig from 0x33
+guid:0x80B9EB5E34472598 time: Wed Sep 30 16:38:47 2026  severity:0 type:2 app:net.rim.device.api.io.nfc data:RSST
+guid:0x80B9EB5E34472598 time: Wed Sep 30 16:38:47 2026  severity:0 type:2 app:net.rim.device.api.io.nfc data:BSIM
+guid:0x80B9EB5E34472598 time: Wed Sep 30 16:38:47 2026  severity:0 type:2 app:net.rim.device.api.io.nfc data:BSFN
+guid:0x80B9EB5E34472598 time: Wed Sep 30 16:38:47 2026  severity:0 type:2 app:net.rim.device.api.io.nfc data:RSST
+guid:0x80B9EB5E34472598 time: Wed Sep 30 16:38:47 2026  severity:0 type:2 app:net.rim.device.api.io.nfc data:BSIM
+guid:0x80B9EB5E34472598 time: Wed Sep 30 16:38:47 2026  severity:0 type:2 app:net.rim.device.api.io.nfc data:BSFN
+guid:0x97C9F5F641D25E5F time: Wed Sep 30 16:38:52 2026  severity:0 type:2 app:System data:AMOS net_rim_bb_trust_application_manager(275)
+guid:0xBEF92E11214401C3 time: Wed Sep 30 16:38:52 2026  severity:0 type:2 app:UI data:GS+Q5 71605f46net.rim.device.internal.ui.security.component.TrustApplicationDialog
+guid:0xBEF92E11214401C3 time: Wed Sep 30 16:38:54 2026  severity:0 type:2 app:UI data:GS-D 71605f46
+guid:0x97C9F5F641D25E5F time: Wed Sep 30 16:38:54 2026  severity:0 type:2 app:System data:AMGF JvmProbe6(276)
+guid:0x9C3CD62E3320B498 time: Wed Sep 30 16:38:59 2026  severity:1 type:3 app:Java Exception data:
+	RuntimeException
+	RESULT m1 EventLogger.register => reg=true | m2 EventLogger.getRegistered* => rname=jvmprobe6,rvt=0 | m3 ControlledAccess.verifySignatures => caRRT=false | 
+	JvmProbe6(3826D760)
+	 JvmProbe6
+	 steps
+	 0x261
+	JvmProbe6(3826D760)
+	 JvmProbe6$1
+	 run
+	 0x2F5
+	net_rim_cldc-2(52040107)
+	 Thread
+	 run
+	 0xA9AD
+guid:0x80B9EB5E34472598 time: Wed Sep 30 16:39:35 2026  severity:0 type:2 app:net.rim.device.api.io.nfc data:RSST
+guid:0x80B9EB5E34472598 time: Wed Sep 30 16:39:35 2026  severity:0 type:2 app:net.rim.device.api.io.nfc data:BSIM
+guid:0x80B9EB5E34472598 time: Wed Sep 30 16:39:35 2026  severity:0 type:2 app:net.rim.device.api.io.nfc data:BSFN
+guid:0x97C9F5F641D25E5F time: Wed Sep 30 16:39:40 2026  severity:0 type:2 app:System data:JL: connect
+guid:0x97C9F5F641D25E5F time: Wed Sep 30 16:39:40 2026  severity:2 type:2 app:System data:JVM:INFOp=3321fc37,a='7.1.0.1066',o='5.1.0.699',h=5001204

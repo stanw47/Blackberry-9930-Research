@@ -1,0 +1,9 @@
+MIDlet-Name: JvmProbe6
+MIDlet-Version: 1.0.0
+MIDlet-Vendor: Williamson Security Solutions
+MIDlet-Description: Unsigned JVM probe (finish runtime gate map; results via uncaught message)
+MIDlet-Jar-URL: JvmProbe6.jar
+MIDlet-Jar-Size: 0
+MicroEdition-Profile: MIDP-2.0
+MicroEdition-Configuration: CLDC-1.1
+MIDlet-1: JvmProbe6,,
