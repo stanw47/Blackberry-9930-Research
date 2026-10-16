@@ -179,11 +179,17 @@ indices **255** (unrestricted), **1**, **3**, **4**.
    → `Linker error: 'VerifyError' for <X>`. The reference does **not** have to be in the
    entry class or ever execute (proved by JvmProbe4 below). This is the only *encoding*
    of controlled access in the COD.
-3. **Run-time native/secure-API gate** — a 255-only module links and runs, but invoking a
-   specific secure API (EventLogger / CodeSigningKey / ControlledAccess) raises an
-   `IllegalArgumentException` that **escapes `catch(Throwable)`** and kills the app
-   (see JvmProbe3 device run). Not a per-member flag (none exists); best modelled as a
-   VM-level denial at the native/secure call.
+3. **Run-time secure-method gate — hardcoded in the VM, NOT in the COD.** A 255-only
+   module links and runs. Some methods of otherwise-255 classes are denied to unsigned
+   callers at call time. Proved with JvmProbe5 (per-method isolation):
+   - `System.currentTimeMillis()` (native) → **OK**
+   - `Integer.toHexString()` → **OK**
+   - `EventLogger.register()` / `EventLogger.logEvent()` → **no exception, but silently
+     no-op** (no `JVMPROB5`-GUID entry is ever written; register evidently returns false)
+   - **`CodeSigningKey.get(RRT, 0)` → `IllegalArgumentException` ("No detail message"),
+     and it is NOT catchable.**
+   Since the COD has no per-member secure field, the *which-methods-are-gated* decision
+   lives in the VM/native implementation, keyed on the method, not on any COD byte.
 
 ## Device-run results (live 9930, Wed Sep 30 2026; eventlog6/7)
 
@@ -222,12 +228,22 @@ The two-observable model is: (A) class-index reference ⇒ **eager link VerifyEr
 
 ### Why "catch(Throwable)" did not catch it
 
-The exception was raised with the top frame = `steps` (the same method that owns the
-handler) and propagated outward. That is the signature of a denial raised during
-**method verification/link of the calling method** (before its exception table is armed),
-not an ordinary exception thrown inside a try range. Test (JvmProbe5) below moves each
-call into its **own named method** to (i) let a caller-side handler possibly catch it and
-(ii) make the uncaught-exception auto-log name the exact faulting method.
+JvmProbe5 moved each call into its own **named method** (`n1..n6`) with the
+`try/catch(Throwable)` in the caller `steps()`. The unaught-exception log then reads:
+
+```
+IllegalArgumentException / No detail message
+  JvmProbe5.n5          0x14D
+  JvmProbe5.steps       0x30A     <- the try/catch owner
+  JvmProbe5$1.run       0x4A1
+  net_rim_cldc-2 Thread.run 0xA9AD
+```
+
+So `n5` = `CodeSigningKey.get(...)` is a **real stack frame** (not inlined), and the
+exception still passed **through** the `steps` frame that owns the handler without being
+caught. A normal in-range Java throw would have been caught; this is a VM-level denial
+that unwinds past Java exception tables. (Loading all 255 classes also produced no
+`VerifyError`, so it is not the link-time path.)
 
 ## Artifacts
 
@@ -248,14 +264,12 @@ This is a **separate gate** from the class `secureIndex`:
 
 - **Link-time, class-level**: any reference to a class with `secureIndex != 255`
   (`VerifyError`; JvmProbe → `CodeModuleManager`).
-- **Run-time, native-method**: invoking a native method from an unsigned module is
-  denied (JvmProbe2 called the *native* `ControlledAccess.verifySignatures` /
-  `CodeSigningKey.get` on 255-classes and got `IllegalArgumentException`; `EventLogger.logEvent`
-  is also native ⇒ no output). Every module (even an empty probe) gets
-  `RIMAPPSA2` in its `.cso`.
-
-This is a coherent explanation of everything observed to date and is the leading
-candidate for the session34 runtime fault (rather than any per-member flag).
+- **Run-time, secure-method** *(corrected by JvmProbe5 — it is NOT "all natives")*:
+  a few specific methods of otherwise-255 classes are denied at call time, uncatchably
+  (`CodeSigningKey.get`). Ordinary natives (`System.currentTimeMillis`) work fine, and
+  `EventLogger` does not fault but silently no-ops. So the gated set is a **method-level
+  hardcoded VM policy**, not "native ⇒ denied". Every module (even an empty probe) still
+  gets `RIMAPPSA2` in its `.cso`, but that only matters for the class-level/module gate.
 
 ## JvmProbe3 (built)
 
@@ -287,24 +301,29 @@ Either way the outcome is on screen. Built clean:
 `build/JvmProbe4.csl` = `52525400=RIM Runtime API` — **reproducibly confirms
 index 4 ⇒ RRT** (referencing `CodeModuleManager` pulls RRT into the module's `.csl`).
 
-## JvmProbe5 (built — per-method isolation of the run-time gate)
+## JvmProbe5 (built + RUN — per-method isolation of the run-time gate)
 
 `experiments/jvmprobe/JvmProbe5.java` (+ `.rapc`) — all 255 classes. Each risky call is a
 **separate named method** (`n1` `System.currentTimeMillis` native baseline, `n2`
 `Integer.toHexString`, `n3` `EventLogger.register`, `n4` `EventLogger.logEvent`, `n5`
 `CodeSigningKey.get`, `n6` `ControlledAccess.verifySignatures`); the `try/catch(Throwable)`
-stays in the caller `steps()`. Outcomes read either from screen or from the auto-logged
-type:3 uncaught exception (which now names the exact method). Built clean:
-`build/JvmProbe5.cod` (3952 B), no `.csl` (links).
+stays in the caller `steps()`. Built clean: `build/JvmProbe5.cod` (3952 B), no `.csl`.
+
+**Result (eventlog8, launch 16:22:07, fault 16:22:13):** `VM:LINK JvmProbe5` +
+`no sig from 0x545252` (RRT), **no `VerifyError`** ⇒ links. Then it runs and dies in
+**`n5` = `CodeSigningKey.get`** (uncatchable IAE, see stack above). Therefore `n1`–`n4`
+executed without faulting: a native (`currentTimeMillis`) works, and `EventLogger`
+does not fault — but writes **no** log entry for the unsigned module (register silently
+fails/no-ops). `n6` (`ControlledAccess`) was never reached.
 
 ## Next
 
-- Install + launch JvmProbe5; read event log (`JavaLoader -u eventlog`) + screenshot:
-  - fault frame `JvmProbe5.nK` names the exact gated API;
-  - if a caller-side `catch(Throwable)` now holds, the app survives and all `nK` results
-    are readable on screen;
-  - whether `n1` (native `System.currentTimeMillis`) succeeds decides "all natives gated"
-    vs "only the secure API set".
+- (Optional) JvmProbe6 to place `ControlledAccess.verifySignatures` **before**
+  `CodeSigningKey.get` and see whether the fault moves ⇒ is ControlledAccess gated too?
+- **Track A tie-in:** the "which methods are gated" decision is **in the VM/native**
+  (no COD byte encodes it). Locate the gate in the SFI VM image — the same code that
+  emits `module %d cannot reference %s` (`0x401a1e5c`) and the secure-policy-bit writer
+  (`0x40193070` + `0x4731xxxx` globals) — and find which native method-entry paths call it.
 - Rebuild recipe that works (PowerShell, JDK6):
   `$env:JAVA_HOME="$PWD\tools\zulu6\zulu6.22.0.3-jdk6.0.119-win_x64"; $env:Path="$JAVA_HOME\bin;$Path";`
   `tools\jde71_full\rapc.exe -cr -codename="$PWD\experiments\jvmprobe\build\<Name>" "$PWD\experiments\jvmprobe\<Name>.rapc" "-import=$PWD\tools\jde71_full\net_rim_api.jar" -quiet -nodebug "$PWD\experiments\jvmprobe\<Name>.java"`
@@ -319,5 +338,7 @@ type:3 uncaught exception (which now names the exact method). Built clean:
 - `recon/device/eventlog6.txt` (3641 lines), `recon/device/eventlog7.txt` — raw device
   event logs covering the JvmProbe/JvmProbe2/JvmProbe3/JvmProbe4 load + run tests.
 - `recon/device/screen3.bmp` / `screen3.png` — Home screen after JvmProbe3's crash
-  (640x480x32), captured via `JavaLoader -u screenshot`.
+  (640x480, captured via `JavaLoader -u screenshot`). `screen4.bmp` / `screen4.png` —
+  same for JvmProbe5 after its `CodeSigningKey.get` fault.
+- `recon/device/eventlog8.txt` — JvmProbe5 load+run log (names the faulting method `n5`).
 - `experiments/jvmprobe/JvmProbe5.java` + `.rapc` (+ `build/JvmProbe5.cod` 3952 B).
