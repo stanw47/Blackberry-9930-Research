@@ -171,20 +171,63 @@ indices **255** (unrestricted), **1**, **3**, **4**.
 
 1. **Module signature (CMM)** — RIM `0x33`, RRT `0x545252`, RBB `0x424252`, RCR/RCI …,
    checked when a module is added/linked; unsigned ⇒ `CMM: <id> no sig from 0x…`.
-2. **Class-level API access control** — a referencing module must be signed for the key
-   at the referenced class's `secureIndex` (index 4 reference by JvmProbe2 produced the
-   observed `no sig from 0x424252` = RBB). This is the only *encoding* of controlled
-   access in the COD.
-3. **Autostart / trust tier** — `AppManager: module … missing RRT signature`.
+   This fires for **every** unsigned module including all-255 probes (JvmProbe2/3/4),
+   i.e. it is a module-trust/autostart gate, **not** an index-derived check.
+2. **Class-level API access control (link-time, MODULE-WIDE/EAGER)** — if *any* class in
+   the module references a class with `secureIndex != 255`, the link fails:
+   `module <id> cannot reference <class>` → `Module '<X>' attempts to access a secure API.`
+   → `Linker error: 'VerifyError' for <X>`. The reference does **not** have to be in the
+   entry class or ever execute (proved by JvmProbe4 below). This is the only *encoding*
+   of controlled access in the COD.
+3. **Run-time native/secure-API gate** — a 255-only module links and runs, but invoking a
+   specific secure API (EventLogger / CodeSigningKey / ControlledAccess) raises an
+   `IllegalArgumentException` that **escapes `catch(Throwable)`** and kills the app
+   (see JvmProbe3 device run). Not a per-member flag (none exists); best modelled as a
+   VM-level denial at the native/secure call.
 
-There is **no per-member secure flag**: the session34 `IllegalArgumentException` cannot be
-a member-level secure check. Two live hypotheses remain for it:
-   - (a) class-level access control is **deferred to first active use** (execution), so
-     `JvmProbe2.<clinit>` faulted on first use of a secure class; or
-   - (b) it is app/native-level (e.g. `EventLogger.register(...)` returning false for an
-     untrusted app, then `logEvent` rejecting).
-Disambiguating needs a probe that reports step-by-step results on **screen** (read via
-`JavaLoader -u screenshot`), since `EventLogger` output is unavailable to unsigned code.
+## Device-run results (live 9930, Wed Sep 30 2026; eventlog6/7)
+
+Loaded with `JavaLoader -u load` (reports "Done" even on failure):
+
+- **JvmProbe v1** (entry class references `CodeModuleManager`, index 4):
+  `CMM: add` → `no sig from 0x33` → `VM:LINK` → `no sig from 0x545252` →
+  `module <id> cannot reference net.rim.device.api.system.CodeModuleManager` →
+  `Module 'JvmProbe' attempts to access a secure API.` →
+  `Linker error: 'VerifyError' for JvmProbe`.
+- **JvmProbe4** (entry class clean; the index-4 ref lives only in helper `SecureTouch`,
+  reached solely from a menu item that is never invoked): **identical** outcome —
+  `VM:LINK JvmProbe4` → `no sig from 0x545252` →
+  `Module 'JvmProbe4' attempts to access a secure API.` →
+  `Linker error: 'VerifyError' for JvmProbe4`. ⇒ the check is **module-wide and eager**
+  (not lazy per class, not member-level). `build/JvmProbe4.csl = 52525400=RIM Runtime API`
+  ⇒ index 4 ⇒ RRT.
+- **JvmProbe2** (all 255 classes) links clean — logs only `CMM … no sig from 0x424252`
+  (RBB, module-trust) with **no** `VerifyError`/`attempts to access`.
+- **JvmProbe3** (all 255 classes: `EventLogger`, `CodeSigningKey`, `ControlledAccess`) —
+  links clean (no `VerifyError`), then **launches** and dies ~4 s in (after the S1/S2
+  `Thread.sleep`s) with an uncaught:
+  ```
+  IllegalArgumentException  /  No detail message
+    JvmProbe3.steps        0x211
+    JvmProbe3$1.run        0x3DB
+    net_rim_cldc-2 Thread.run 0xA9AD
+  ```
+  The fault is **not caught by the per-step `try/catch(Throwable)`** inside `steps()` and
+  propagates all the way to `Thread.run` → the app is torn down (screen returns to Home).
+  New signer tag observed: `0x414252` (`no sig from 0x414252` on JvmProbe3 add).
+
+⇒ There is **no per-member secure flag**; the only COD encoding is class `secureIndex`.
+The two-observable model is: (A) class-index reference ⇒ **eager link VerifyError**;
+(B) specific secure-API invocation from an unsigned module ⇒ **uncatchable runtime IAE**.
+
+### Why "catch(Throwable)" did not catch it
+
+The exception was raised with the top frame = `steps` (the same method that owns the
+handler) and propagated outward. That is the signature of a denial raised during
+**method verification/link of the calling method** (before its exception table is armed),
+not an ordinary exception thrown inside a try range. Test (JvmProbe5) below moves each
+call into its **own named method** to (i) let a caller-side handler possibly catch it and
+(ii) make the uncaught-exception auto-log name the exact faulting method.
 
 ## Artifacts
 
@@ -244,11 +287,37 @@ Either way the outcome is on screen. Built clean:
 `build/JvmProbe4.csl` = `52525400=RIM Runtime API` — **reproducibly confirms
 index 4 ⇒ RRT** (referencing `CodeModuleManager` pulls RRT into the module's `.csl`).
 
+## JvmProbe5 (built — per-method isolation of the run-time gate)
+
+`experiments/jvmprobe/JvmProbe5.java` (+ `.rapc`) — all 255 classes. Each risky call is a
+**separate named method** (`n1` `System.currentTimeMillis` native baseline, `n2`
+`Integer.toHexString`, `n3` `EventLogger.register`, `n4` `EventLogger.logEvent`, `n5`
+`CodeSigningKey.get`, `n6` `ControlledAccess.verifySignatures`); the `try/catch(Throwable)`
+stays in the caller `steps()`. Outcomes read either from screen or from the auto-logged
+type:3 uncaught exception (which now names the exact method). Built clean:
+`build/JvmProbe5.cod` (3952 B), no `.csl` (links).
+
 ## Next
 
-- Install + launch JvmProbe3; screenshot the result. If S1/S2 succeed and S3–S6 fault
-  with `IllegalArgumentException`, the native-method gate is confirmed. If S3
-  `register` returns false, that additionally explains the missing EventLogger output.
+- Install + launch JvmProbe5; read event log (`JavaLoader -u eventlog`) + screenshot:
+  - fault frame `JvmProbe5.nK` names the exact gated API;
+  - if a caller-side `catch(Throwable)` now holds, the app survives and all `nK` results
+    are readable on screen;
+  - whether `n1` (native `System.currentTimeMillis`) succeeds decides "all natives gated"
+    vs "only the secure API set".
+- Rebuild recipe that works (PowerShell, JDK6):
+  `$env:JAVA_HOME="$PWD\tools\zulu6\zulu6.22.0.3-jdk6.0.119-win_x64"; $env:Path="$JAVA_HOME\bin;$Path";`
+  `tools\jde71_full\rapc.exe -cr -codename="$PWD\experiments\jvmprobe\build\<Name>" "$PWD\experiments\jvmprobe\<Name>.rapc" "-import=$PWD\tools\jde71_full\net_rim_api.jar" -quiet -nodebug "$PWD\experiments\jvmprobe\<Name>.java"`
+  (the `-import` value **must be an absolute path**, else rapc reports
+  `Import file not found: …\net_rim_api`).
 - (Optional) Recover the exact `secureIndex`→key order: locate `net_rim_api.csl`
   (not shipped in our JDE trees) — the `.csl`/`.cso` mapping experiment here was
   inconclusive because a bare reference did not register a requirement.
+
+## Artifacts (this session)
+
+- `recon/device/eventlog6.txt` (3641 lines), `recon/device/eventlog7.txt` — raw device
+  event logs covering the JvmProbe/JvmProbe2/JvmProbe3/JvmProbe4 load + run tests.
+- `recon/device/screen3.bmp` / `screen3.png` — Home screen after JvmProbe3's crash
+  (640x480x32), captured via `JavaLoader -u screenshot`.
+- `experiments/jvmprobe/JvmProbe5.java` + `.rapc` (+ `build/JvmProbe5.cod` 3952 B).
